@@ -73,11 +73,15 @@ def creds_for_country(country: str) -> dict[str, str]:
     """
     c = (country or "").upper()
     if c in US_COUNTRIES:
+        # Test: US/global host with the EU app's bundled identity. The US
+        # "AIR PET" app's own appId/appKey (US_APP_ID/US_APP_KEY) are
+        # obfuscated in-app and the extracted candidate was rejected by the
+        # server (code 2013), so fall back to the shared-backend hypothesis.
         return {
             "base_url": US_BASE_URL,
-            "app_id": US_APP_ID,
-            "app_key": US_APP_KEY,
-            "product": US_PRODUCT,
+            "app_id": DEFAULT_APP_ID,
+            "app_key": DEFAULT_APP_KEY,
+            "product": DEFAULT_PRODUCT,
         }
     return {
         "base_url": base_url_for_country(c),
