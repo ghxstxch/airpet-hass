@@ -118,26 +118,43 @@ class UbpetClient:
         with self._auth_lock:
             return self._login_unlocked()
 
+    def _area_code_candidates(self) -> tuple[str, ...]:
+        """Area codes to try for login.
+
+        Email logins ignore areaCode. Phone logins are keyed server-side by
+        area code: some regions use the ISO country code, others the
+        international dialing code. Try the configured value first, then the
+        dialing code for that country, then a bare "1" as a final fallback.
+        """
+        if "@" in self.account:
+            return (self.area_code,)
+        candidates: list[str] = []
+        for code in (self.area_code, _DIAL_CODES.get((self.area_code or "").upper()), "1"):
+            if code and code not in candidates:
+                candidates.append(code)
+        return tuple(candidates)
+
     def _login_unlocked(self) -> UbpetAuth:
         last_error: UbpetApiError | None = None
-        for account_type in _account_type_candidates(self.account):
-            try:
-                _LOGGER.info(
-                    "Trying UPET login with endpoint=%s areaCode=%s accountType=%s",
-                    self.base_url,
-                    self.area_code,
-                    account_type,
-                )
-                return self._login_with_account_type(account_type)
-            except UbpetApiError as err:
-                _LOGGER.warning(
-                    "UPET login failed with endpoint=%s areaCode=%s accountType=%s: %s",
-                    self.base_url,
-                    self.area_code,
-                    account_type,
-                    err,
-                )
-                last_error = err
+        for area_code in self._area_code_candidates():
+            for account_type in _account_type_candidates(self.account):
+                try:
+                    _LOGGER.info(
+                        "Trying UPET login with endpoint=%s areaCode=%s accountType=%s",
+                        self.base_url,
+                        area_code,
+                        account_type,
+                    )
+                    return self._login_with_account_type(account_type, area_code)
+                except UbpetApiError as err:
+                    _LOGGER.warning(
+                        "UPET login failed with endpoint=%s areaCode=%s accountType=%s: %s",
+                        self.base_url,
+                        area_code,
+                        account_type,
+                        err,
+                    )
+                    last_error = err
         if last_error is not None:
             raise last_error
         raise RuntimeError("no account type candidates")
@@ -151,12 +168,12 @@ class UbpetClient:
             self.auth = None
             return self._login_unlocked()
 
-    def _login_with_account_type(self, account_type: str) -> UbpetAuth:
+    def _login_with_account_type(self, account_type: str, area_code: str | None = None) -> UbpetAuth:
         payload = {
             "account": self.account,
             "password": _md5_password(self.password),
             "accountType": account_type,
-            "areaCode": self.area_code,
+            "areaCode": area_code if area_code is not None else self.area_code,
         }
         response = self._request("PUT", "/user-service-rest/v2/user/login", payload=payload, auth=False)
         data = _response_data(response)
@@ -433,6 +450,11 @@ class UbpetClient:
 
 def _md5_password(password: str) -> str:
     return hashlib.md5(password.encode("utf-8")).hexdigest()
+
+
+# ISO country code -> international dialing code, for phone-account logins
+# whose backend keys on the dialing code rather than the ISO code.
+_DIAL_CODES = {"US": "1", "CA": "1"}
 
 
 def _account_type_candidates(account: str) -> tuple[str, ...]:
