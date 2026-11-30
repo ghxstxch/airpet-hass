@@ -24,7 +24,7 @@ from .const import (
     DEFAULT_PRODUCT,
     DOMAIN,
     SUPPORTED_COUNTRIES,
-    base_url_for_country,
+    creds_for_country,
 )
 
 
@@ -110,14 +110,15 @@ class UbpetConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             try:
                 country = _clean_country(user_input.get(CONF_COUNTRY))
+                creds = creds_for_country(country)
                 connection_data = {
                     **user_input,
                     CONF_COUNTRY: country,
-                    CONF_APP_KEY: DEFAULT_APP_KEY or user_input.get(CONF_APP_KEY),
-                    CONF_APP_ID: DEFAULT_APP_ID or user_input.get(CONF_APP_ID),
+                    CONF_APP_KEY: creds["app_key"] or user_input.get(CONF_APP_KEY),
+                    CONF_APP_ID: creds["app_id"] or user_input.get(CONF_APP_ID),
                     CONF_AREA_CODE: country,
-                    CONF_BASE_URL: base_url_for_country(country),
-                    CONF_PRODUCT: DEFAULT_PRODUCT or user_input.get(CONF_PRODUCT),
+                    CONF_BASE_URL: creds["base_url"],
+                    CONF_PRODUCT: creds["product"] or user_input.get(CONF_PRODUCT),
                     CONF_DEVICE_ID: uuid.uuid4().hex,
                 }
                 devices = await self.hass.async_add_executor_job(_validate_input, connection_data)

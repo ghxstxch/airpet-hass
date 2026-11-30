@@ -1,8 +1,10 @@
-# UPET / Airrobo Cat Litter Box for Home Assistant
+# UPET / Airrobo / AIR PET Cat Litter Box for Home Assistant
 
-Custom Home Assistant integration for UPET / Airrobo smart cat litter boxes.
+Custom Home Assistant integration for UPET / Airrobo / AIR PET smart cat litter boxes (e.g. Meowant SC02).
 
 This integration uses the vendor cloud API for account/device data and the vendor IM/MQTT channel for live work commands and work-state polling.
+
+> **US / "AIR PET" fork.** This is a fork of [CrazzyBerg/upet-hass](https://github.com/CrazzyBerg/upet-hass) that adds the **US / global** region (host `apis.airrobo-home.com`) used by the **AIR PET** app (`com.ubtrobot.airpet`), alongside the original EU/Russia support. When setting up, choose country **United States** to use it. The US app credentials are bundled, so there is nothing extra to enter — just your AIR PET email and password. All other regions behave exactly as upstream.
 
 ## Warning
 
