@@ -48,6 +48,7 @@ class UbpetApiError(RuntimeError):
         self.status = status
         self.payload = payload
         code = payload.get("code") if isinstance(payload, dict) else None
+        self.code = code
         message = None
         if isinstance(payload, dict):
             message = payload.get("message") or payload.get("msg")
@@ -129,7 +130,9 @@ class UbpetClient:
         if "@" in self.account:
             return (self.area_code,)
         candidates: list[str] = []
-        for code in (self.area_code, _DIAL_CODES.get((self.area_code or "").upper()), "1"):
+        # Dialing code first (what the US/global backend keys phone accounts
+        # on), then the configured ISO code, then a bare "1" fallback.
+        for code in (_DIAL_CODES.get((self.area_code or "").upper()), self.area_code, "1"):
             if code and code not in candidates:
                 candidates.append(code)
         return tuple(candidates)
@@ -155,6 +158,13 @@ class UbpetClient:
                         err,
                     )
                     last_error = err
+                    # Only keep trying other combos while the server says the
+                    # account/combo is wrong (user-not-found / bad param). Any
+                    # other code means the account was located (wrong password,
+                    # or "too many attempts" lockout) -- stop immediately so we
+                    # don't burn login attempts and trip the lockout.
+                    if err.code not in _WRONG_COMBO_CODES:
+                        raise
         if last_error is not None:
             raise last_error
         raise RuntimeError("no account type candidates")
@@ -455,6 +465,12 @@ def _md5_password(password: str) -> str:
 # ISO country code -> international dialing code, for phone-account logins
 # whose backend keys on the dialing code rather than the ISO code.
 _DIAL_CODES = {"US": "1", "CA": "1"}
+
+# Server error codes that mean "this account/combo is wrong, try the next one".
+# 2004 = user does not exist, 1009 = parameter error. Any other code (e.g.
+# 2342 "too many attempts", or a wrong-password code) means the account was
+# found, so we stop rather than burning more attempts.
+_WRONG_COMBO_CODES = {2004, 1009}
 
 
 def _account_type_candidates(account: str) -> tuple[str, ...]:
